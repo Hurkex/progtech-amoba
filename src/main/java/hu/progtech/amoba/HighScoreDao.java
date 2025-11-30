@@ -1,49 +1,79 @@
+
 package hu.progtech.amoba;
 
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 public class HighScoreDao {
-    private final String url = "jdbc:sqlite:highscore.db";
+    private final String url = "jdbc:sqlite:amoba.db";
 
     public HighScoreDao() {
-        try {
-            Class.forName("org.sqlite.JDBC");
-        } catch (Exception ignored) {}
+        inicializal();
+    }
 
+    private void inicializal() {
         try (Connection c = DriverManager.getConnection(url)) {
             try (Statement s = c.createStatement()) {
-                s.executeUpdate("CREATE TABLE IF NOT EXISTS scores(name TEXT PRIMARY KEY, wins INTEGER)");
+                s.executeUpdate("CREATE TABLE IF NOT EXISTS scores(" +
+                        "name TEXT PRIMARY KEY," +
+                        "wins INTEGER NOT NULL" +
+                        ")");
             }
-        } catch (Exception e) {
-            System.err.println("DB init: " + e.getMessage());
+        } catch (SQLException e) {
+            System.err.println("DB init hiba: " + e.getMessage());
         }
     }
 
-    public void addWin(String name) {
+    public void hozzaadVagyNovel(String jatekosNev) {
         try (Connection c = DriverManager.getConnection(url)) {
-            try (PreparedStatement p = c.prepareStatement(
-                "INSERT INTO scores(name,wins) VALUES(?,1) " +
-                "ON CONFLICT(name) DO UPDATE SET wins = wins+1")) {
-                p.setString(1, name);
-                p.executeUpdate();
+            c.setAutoCommit(false);
+            int aktualis = 0;
+            try (PreparedStatement ps = c.prepareStatement("SELECT wins FROM scores WHERE name = ?")) {
+                ps.setString(1, jatekosNev);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        aktualis = rs.getInt("wins");
+                    }
+                }
             }
-        } catch (Exception e) {
-            System.err.println("DB write: " + e.getMessage());
+            if (aktualis == 0) {
+                try (PreparedStatement ins = c.prepareStatement("INSERT INTO scores(name, wins) VALUES(?, ?)")) {
+                    ins.setString(1, jatekosNev);
+                    ins.setInt(2, 1);
+                    ins.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement upd = c.prepareStatement("UPDATE scores SET wins = ? WHERE name = ?")) {
+                    upd.setInt(1, aktualis + 1);
+                    upd.setString(2, jatekosNev);
+                    upd.executeUpdate();
+                }
+            }
+            c.commit();
+        } catch (SQLException e) {
+            System.err.println("DB mentés hiba: " + e.getMessage());
         }
     }
 
-    public List<String> getAll() {
-        List<String> out = new ArrayList<>();
+    public List<JatekosEredmeny> osszesEredmeny() {
+        List<JatekosEredmeny> lista = new ArrayList<>();
         try (Connection c = DriverManager.getConnection(url)) {
-            try (Statement s = c.createStatement();
-                 ResultSet rs = s.executeQuery("SELECT name,wins FROM scores ORDER BY wins DESC")) {
-                while (rs.next())
-                    out.add(rs.getString(1)+": "+rs.getInt(2));
+            try (PreparedStatement ps = c.prepareStatement("SELECT name, wins FROM scores ORDER BY wins DESC")) {
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        lista.add(new JatekosEredmeny(rs.getString("name"), rs.getInt("wins")));
+                    }
+                }
             }
-        } catch (Exception e) {
-            System.err.println("DB read: " + e.getMessage());
+        } catch (SQLException e) {
+            System.err.println("DB lekérdezés hiba: " + e.getMessage());
         }
-        return out;
+        return lista;
     }
 }
