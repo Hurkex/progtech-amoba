@@ -1,14 +1,7 @@
-
 package hu.progtech.amoba;
 
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class JatekTest {
-
-    @Test
-    void letrehozhatoJatekObjektum() {
-        Jatek jatek = new Jatek();
-        assertNotNull(jatek);
-    }
-}
+ @Test void letrejott(){Jatek j=new Jatek();assertNotNull(j);} }
